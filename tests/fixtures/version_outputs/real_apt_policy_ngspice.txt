@@ -1,0 +1,7 @@
+ngspice:
+  Installed: 42+ds-3build1
+  Candidate: 42+ds-3build1
+  Version table:
+ *** 42+ds-3build1 500
+        500 http://archive.ubuntu.com/ubuntu noble/universe amd64 Packages
+        100 /var/lib/dpkg/status

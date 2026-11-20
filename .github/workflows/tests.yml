@@ -1,0 +1,23 @@
+name: tests
+on: [push, pull_request]
+jobs:
+  ubuntu:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - name: Install EDA tools used by integration tests
+        run: sudo apt-get update && sudo apt-get install -y ngspice ghdl verilator
+      - run: pip install -e .[dev]
+      - run: ruff check .
+      - run: pytest -m "not gui"
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install -e .[dev]
+      # Unit tests only. This job does NOT prove Windows tool support.
+      - run: pytest -m "not integration and not gui and not stress"

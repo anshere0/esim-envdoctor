@@ -1,0 +1,1 @@
+"""Post-installation environment verifier."""

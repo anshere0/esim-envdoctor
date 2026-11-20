@@ -1,0 +1,2 @@
+GHDL 0.37 (tarball) [Dunoon edition]
+ Compiled with GNAT Version: 9.3.0

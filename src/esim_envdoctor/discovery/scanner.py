@@ -1,0 +1,1 @@
+"""Tool detection scanner."""

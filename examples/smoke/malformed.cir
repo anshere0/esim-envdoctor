@@ -1,0 +1,8 @@
+* bad
+R1 a
+.control
+op
+print v(out)
+quit
+.endc
+.end

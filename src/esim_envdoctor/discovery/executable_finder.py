@@ -1,0 +1,1 @@
+"""Multi-path executable finder."""

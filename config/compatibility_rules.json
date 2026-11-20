@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "_comment": "Evidence-backed rules ONLY. Any (tool, platform, eSim version) combination with no matching rule is reported UNVERIFIED. Never add a version bound without a source_url you have actually read. evidence_level: documented | observed | reported | none.",
+  "target_esim_release": "2.6",
+  "platform_rules": [
+    { "id": "plat-ubuntu-lts", "os": "ubuntu", "releases": ["24.04", "25.04", "26.04"], "verdict": "supported", "evidence_level": "documented",
+      "source_url": "https://github.com/FOSSEE/eSim", "source_note": "README Supported Platforms table: Ubuntu 24.04 LTS / 25.04 / 26.04 LTS native installer" },
+    { "id": "plat-windows", "os": "windows", "releases": ["10", "11"], "verdict": "supported", "evidence_level": "documented",
+      "source_url": "https://github.com/FOSSEE/eSim", "source_note": "README Supported Platforms table: Windows 10 / 11 installer" },
+    { "id": "plat-flatpak-any-linux", "os": "linux", "install_source": "flatpak", "verdict": "supported", "evidence_level": "documented",
+      "source_url": "https://github.com/FOSSEE/eSim", "source_note": "README: Flatpak recommended for all Linux distributions" }
+  ],
+  "install_source_exclusions": [
+    { "id": "excl-flatpak-nghdl", "install_source": "flatpak", "excludes": ["nghdl", "makerchip", "sky130_pdk"], "evidence_level": "documented",
+      "source_url": "https://github.com/FOSSEE/eSim", "source_note": "README Flatpak Limitations note" }
+  ],
+  "tool_version_rules": [],
+  "_tool_version_rules_note": "INTENTIONALLY EMPTY. No official minimum/maximum versions for ngspice, KiCad, GHDL or Verilator were verified. Populate only after reading the eSim 2.6 installer scripts (Ubuntu/install-eSim.sh, nghdl/install-nghdl.sh) and recording the exact lines as evidence."
+}

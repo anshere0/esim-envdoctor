@@ -1,0 +1,11 @@
+# Clean Ubuntu 24.04 with NO eSim tools installed — for the BLOCKED -> install -> READY demo.
+FROM ubuntu:24.04
+ENV DEBIAN_FRONTEND=noninteractive ENVDOCTOR_HOME=/root/.envdoctor
+RUN apt-get update && apt-get install -y --no-install-recommends python3 python3-venv python3-pip ca-certificates
+WORKDIR /opt/esim-envdoctor
+COPY . .
+RUN python3 -m venv /opt/venv && /opt/venv/bin/pip install --no-cache-dir -e .
+ENV PATH="/opt/venv/bin:${PATH}"
+# Container runs as root, so no sudo is needed. apt package lists are intentionally KEPT
+# so `apt-cache policy` can report a Candidate (without lists it prints nothing useful).
+CMD ["bash"]

@@ -1,0 +1,142 @@
+{
+  "schema_version": 1,
+  "_comment": "Workflows derived from the FOSSEE/eSim README features table (19 Nov 2026). 'required' tools block the profile when missing/broken; 'optional' tools only degrade it. Do not add requirements without an evidence field.",
+  "profiles": [
+    {
+      "id": "core",
+      "name": "Core runtime",
+      "required": [
+        "python"
+      ],
+      "optional": [],
+      "evidence": "README tech stack (Python, PyQt6)",
+      "applicable_install_sources": [
+        "native",
+        "flatpak",
+        "docker",
+        "unknown"
+      ]
+    },
+    {
+      "id": "analog",
+      "name": "Analog simulation",
+      "required": [
+        "ngspice",
+        "kicad"
+      ],
+      "optional": [],
+      "evidence": "README: KiCad schematic -> KiCad-to-Ngspice -> Ngspice",
+      "applicable_install_sources": [
+        "native",
+        "flatpak",
+        "docker",
+        "unknown"
+      ]
+    },
+    {
+      "id": "spice_engine",
+      "name": "Ngspice simulation engine",
+      "required": [
+        "ngspice"
+      ],
+      "optional": [],
+      "evidence": "README: Ngspice is the SPICE simulation engine (architecture + tech stack). Minimal profile used for the clean-container demo.",
+      "applicable_install_sources": [
+        "native",
+        "flatpak",
+        "docker",
+        "unknown"
+      ]
+    },
+    {
+      "id": "pcb",
+      "name": "PCB design",
+      "required": [
+        "kicad"
+      ],
+      "optional": [],
+      "evidence": "README features: PCB layout using KiCad PCB editor",
+      "applicable_install_sources": [
+        "native",
+        "flatpak",
+        "docker",
+        "unknown"
+      ]
+    },
+    {
+      "id": "digital_vhdl",
+      "name": "Digital simulation (VHDL)",
+      "required": [
+        "ghdl"
+      ],
+      "optional": [],
+      "evidence": "README tech stack: GHDL for VHDL analysis/compilation/simulation",
+      "applicable_install_sources": [
+        "native",
+        "docker",
+        "unknown"
+      ]
+    },
+    {
+      "id": "digital_verilog",
+      "name": "Digital simulation (Verilog)",
+      "required": [
+        "verilator"
+      ],
+      "optional": [],
+      "evidence": "README tech stack: Verilator; Makerchip+NgVeri flow",
+      "applicable_install_sources": [
+        "native",
+        "docker",
+        "unknown"
+      ],
+      "note": "Makerchip and NgVeri themselves are out of MVP detection scope."
+    },
+    {
+      "id": "mixed_signal",
+      "name": "Mixed-signal (NGHDL)",
+      "required": [
+        "ngspice",
+        "ghdl"
+      ],
+      "optional": [
+        "verilator"
+      ],
+      "evidence": "README: NGHDL interfaces GHDL with Ngspice; install-nghdl.sh installs GHDL, Verilator, Ngspice",
+      "applicable_install_sources": [
+        "native",
+        "docker",
+        "unknown"
+      ],
+      "not_applicable_reason": {
+        "flatpak": "README: NGHDL, Makerchip and SKY130 PDK are NOT included in the Flatpak build. Missing NGHDL there is expected, not a fault."
+      },
+      "note": "NGHDL itself is not an executable on PATH; detection of the NGHDL install is out of MVP scope."
+    },
+    {
+      "id": "modelica",
+      "name": "Ngspice to Modelica",
+      "required": [
+        "ngspice"
+      ],
+      "optional": [
+        "openmodelica"
+      ],
+      "evidence": "README: converter produces Modelica models for OpenModelica simulation",
+      "applicable_install_sources": [
+        "native",
+        "flatpak",
+        "docker",
+        "unknown"
+      ],
+      "note": "Whether OpenModelica is mandatory for the converter itself is UNVERIFIED, so it is optional here."
+    }
+  ],
+  "informational_checks": [
+    {
+      "id": "ihp_pdk_ngspice",
+      "description": "README: IHP PDK users need the LATEST ngspice built with OSDI via ihp/install-ngspice-latest.sh. Distro ngspice (e.g. 42 on Ubuntu 24.04) may not be sufficient. Minimum version rule is UNVERIFIED, so EnvDoctor emits an INFO finding only.",
+      "evidence": "FOSSEE/eSim README, IHP PDK section"
+    }
+  ]
+}

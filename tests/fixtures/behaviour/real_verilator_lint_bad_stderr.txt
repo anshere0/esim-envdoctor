@@ -1,0 +1,4 @@
+%Error: bad.v:1:42: Can't find definition of variable: 'zz'
+    1 | module m(input a, output b); assign b = ~zz; endmodule
+      |                                          ^~
+%Error: Exiting due to 1 error(s)

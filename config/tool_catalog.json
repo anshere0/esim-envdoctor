@@ -1,0 +1,159 @@
+{
+  "schema_version": 1,
+  "_comment": "Declarative tool metadata. No detection/installation logic may be hardcoded outside this file. 'verified' = observed on Ubuntu 24.04 (19 Nov 2026) in the sandbox used to prepare this pack. Anything else is UNVERIFIED and must be confirmed on your machine.",
+  "tools": [
+    {
+      "id": "ngspice",
+      "name": "Ngspice",
+      "tier": "critical",
+      "role": "SPICE simulation engine used by eSim for analog and mixed-signal simulation",
+      "role_evidence": "FOSSEE/eSim README (architecture + tech stack), 19 Nov 2026",
+      "executables": { "linux": ["ngspice"], "windows": ["ngspice_con.exe", "ngspice.exe"], "macos": ["ngspice"] },
+      "version_args": ["--version"],
+      "version_regex": "ngspice-(\\d+(?:\\.\\d+)*)",
+      "version_regex_status": "verified on ngspice-42 (Ubuntu 24.04); ngspice-45.2 format is synthetic/unverified",
+      "apt_package": "ngspice",
+      "apt_package_status": "verified exists on Ubuntu 24.04 (Candidate 42+ds-3build1); unverified on 25.04/26.04",
+      "smoke_test": "ngspice_voltage_divider",
+      "capabilities": ["analog", "mixed_signal", "modelica"],
+      "docs_url": "https://github.com/FOSSEE/eSim"
+    },
+    {
+      "id": "kicad",
+      "name": "KiCad (kicad-cli)",
+      "tier": "critical",
+      "role": "Schematic capture and PCB layout used by eSim",
+      "role_evidence": "FOSSEE/eSim README, 19 Nov 2026",
+      "executables": { "linux": ["kicad-cli"], "windows": ["kicad-cli.exe"], "macos": ["kicad-cli"] },
+      "windows_search_globs": ["C:\\Program Files\\KiCad\\*\\bin\\kicad-cli.exe"],
+      "version_args": ["version"],
+      "version_regex": "(\\d+\\.\\d+(?:\\.\\d+)?)",
+      "version_regex_status": "UNVERIFIED (kicad-cli not run in sandbox). Confirm real output of 'kicad-cli version' on your machine before trusting.",
+      "apt_package": "kicad",
+      "apt_package_status": "UNVERIFIED version for the eSim-required KiCad. Ubuntu repo KiCad may differ from what eSim 2.6 expects. Do NOT auto-install without a compatibility rule.",
+      "auto_install_allowed": false,
+      "smoke_test": "kicad_cli_version_only",
+      "capabilities": ["analog", "pcb"],
+      "docs_url": "https://docs.kicad.org/"
+    },
+    {
+      "id": "ghdl",
+      "name": "GHDL",
+      "tier": "important",
+      "role": "VHDL simulation; used by NGHDL for mixed-signal co-simulation",
+      "role_evidence": "FOSSEE/eSim README (NGHDL module), 19 Nov 2026",
+      "executables": { "linux": ["ghdl"], "windows": ["ghdl.exe"], "macos": ["ghdl"] },
+      "version_args": ["--version"],
+      "version_regex": "GHDL\\s+(\\d+(?:\\.\\d+)*)",
+      "version_regex_status": "verified on GHDL 4.1.0; two-component 0.37 is a SYNTHETIC fixture (regression for a bug reported by earlier FOSSEE interns)",
+      "apt_package": "ghdl",
+      "apt_package_status": "verified exists on Ubuntu 24.04 (4.1.0+dfsg-0ubuntu2.1)",
+      "smoke_test": "ghdl_compile_run",
+      "capabilities": ["digital_vhdl", "mixed_signal"],
+      "docs_url": "https://ghdl.github.io/ghdl/"
+    },
+    {
+      "id": "verilator",
+      "name": "Verilator",
+      "tier": "optional",
+      "role": "Verilog simulation / lint; used by NgVeri and NGHDL installer",
+      "role_evidence": "FOSSEE/eSim README (tech stack + nghdl/install-nghdl.sh), 19 Nov 2026",
+      "executables": { "linux": ["verilator"], "windows": ["verilator", "verilator_bin.exe"], "macos": ["verilator"] },
+      "version_args": ["--version"],
+      "version_regex": "Verilator\\s+(\\d+(?:\\.\\d+)*)",
+      "version_regex_status": "verified on Verilator 5.020 (note: '5.020' parses to release (5, 20) under PEP 440; that is intended)",
+      "apt_package": "verilator",
+      "apt_package_status": "verified exists on Ubuntu 24.04 (5.020-1)",
+      "smoke_test": "verilator_lint",
+      "capabilities": ["digital_verilog"],
+      "docs_url": "https://verilator.org/"
+    },
+    {
+      "id": "openmodelica",
+      "name": "OpenModelica (omc)",
+      "tier": "optional",
+      "role": "Target of eSim's Ngspice-to-Modelica converter",
+      "role_evidence": "FOSSEE/eSim README features table, 19 Nov 2026",
+      "executables": { "linux": ["omc"], "windows": ["omc.exe"], "macos": ["omc"] },
+      "version_args": ["--version"],
+      "version_regex": "OpenModelica\\s+(\\d+(?:\\.\\d+)*)",
+      "version_regex_status": "UNVERIFIED",
+      "apt_package": null,
+      "apt_package_status": "Needs the upstream OpenModelica apt repository. Auto-install NOT supported in MVP; report-only.",
+      "auto_install_allowed": false,
+      "smoke_test": null,
+      "capabilities": ["modelica"],
+      "docs_url": "https://openmodelica.org/"
+    },
+    {
+      "id": "python",
+      "name": "Python interpreter",
+      "tier": "critical",
+      "role": "Runtime for eSim (PyQt6 application) and for EnvDoctor itself",
+      "role_evidence": "FOSSEE/eSim README tech stack; requirements.txt lists PyQt6 >= 6.5.0",
+      "executables": { "linux": ["python3"], "windows": ["python.exe", "py.exe"], "macos": ["python3"] },
+      "version_args": ["--version"],
+      "version_regex": "Python\\s+(\\d+\\.\\d+(?:\\.\\d+)?)",
+      "version_regex_status": "standard format; verified Python 3.12.3 on Ubuntu 24.04",
+      "apt_package": null,
+      "auto_install_allowed": false,
+      "smoke_test": null,
+      "capabilities": ["core"],
+      "docs_url": "https://www.python.org/"
+    },
+    {
+      "id": "git",
+      "name": "Git",
+      "tier": "developer",
+      "role": "Developer convenience only. NOT shown as an eSim runtime dependency in the README (UNVERIFIED for the installer scripts).",
+      "role_evidence": "none",
+      "executables": { "linux": ["git"], "windows": ["git.exe"], "macos": ["git"] },
+      "version_args": ["--version"],
+      "version_regex": "git version (\\d+(?:\\.\\d+)*)",
+      "version_regex_status": "verified on git 2.43.0",
+      "apt_package": "git",
+      "apt_package_status": "verified exists on Ubuntu 24.04",
+      "smoke_test": null,
+      "capabilities": [],
+      "docs_url": "https://git-scm.com/"
+    }
+  ],
+  "smoke_tests": {
+    "ngspice_voltage_divider": {
+      "description": "Run examples/smoke/voltage_divider.cir in batch mode; expect v(out) = 5.0 V (10 V * 1k/(1k+1k)).",
+      "argv_template": ["{exe}", "-b", "{workdir}/voltage_divider.cir"],
+      "timeout_seconds": 20,
+      "pass_criteria": "stdout matches regex 'v\\(out\\)\\s*=\\s*([-+0-9.eE]+)' AND float(value) within 1e-6 relative of 5.0. EXIT CODE ALONE IS NOT SUFFICIENT.",
+      "negative_control": "examples/smoke/malformed.cir exits 0 on ngspice-42 but prints no v(out): the checker MUST report FAIL for it.",
+      "status": "verified on ngspice-42 / Ubuntu 24.04"
+    },
+    "ghdl_compile_run": {
+      "description": "Analyse, elaborate and run examples/smoke/hello.vhd; expect the marker ENVDOCTOR_OK in output.",
+      "steps": [
+        ["{exe}", "-a", "--std=08", "hello.vhd"],
+        ["{exe}", "-e", "--std=08", "hello"],
+        ["{exe}", "-r", "--std=08", "hello"]
+      ],
+      "cwd": "{workdir}",
+      "timeout_seconds": 60,
+      "pass_criteria": "all steps exit 0 AND combined output of the run step contains 'ENVDOCTOR_OK'",
+      "status": "verified on GHDL 4.1.0 / Ubuntu 24.04"
+    },
+    "verilator_lint": {
+      "description": "Lint lint_ok.v (must pass) and lint_bad.v (must FAIL with an error) to prove lint is really running.",
+      "steps": [
+        { "argv": ["{exe}", "--lint-only", "-Wall", "lint_ok.v"], "expect_exit": 0 },
+        { "argv": ["{exe}", "--lint-only", "lint_bad.v"], "expect_nonzero": true, "expect_output_contains": "%Error" }
+      ],
+      "cwd": "{workdir}",
+      "timeout_seconds": 30,
+      "status": "verified on Verilator 5.020 / Ubuntu 24.04"
+    },
+    "kicad_cli_version_only": {
+      "description": "Invoke 'kicad-cli version'; exit 0 and a parseable version. Deeper checks UNVERIFIED.",
+      "argv_template": ["{exe}", "version"],
+      "timeout_seconds": 15,
+      "status": "UNVERIFIED (kicad-cli not run in sandbox)"
+    }
+  }
+}
