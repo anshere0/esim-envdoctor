@@ -1,11 +1,32 @@
-# Clean Ubuntu 24.04 with NO eSim tools installed — for the BLOCKED -> install -> READY demo.
 FROM ubuntu:24.04
-ENV DEBIAN_FRONTEND=noninteractive ENVDOCTOR_HOME=/root/.envdoctor
-RUN apt-get update && apt-get install -y --no-install-recommends python3 python3-venv python3-pip ca-certificates
-WORKDIR /opt/esim-envdoctor
-COPY . .
-RUN python3 -m venv /opt/venv && /opt/venv/bin/pip install --no-cache-dir -e .
-ENV PATH="/opt/venv/bin:${PATH}"
-# Container runs as root, so no sudo is needed. apt package lists are intentionally KEPT
-# so `apt-cache policy` can report a Candidate (without lists it prints nothing useful).
-CMD ["bash"]
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+# Install base dependencies and sudo
+RUN apt-get update && apt-get install -y \
+    python3 \
+    python3-pip \
+    python3-venv \
+    python3-setuptools \
+    sudo \
+    curl \
+    git \
+    && rm -rf /var/lib/apt/lists/*
+
+# Create non-root demo user with passwordless sudo
+RUN useradd -m -s /bin/bash esimuser && \
+    echo "esimuser ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/esimuser && \
+    chmod 0440 /etc/sudoers.d/esimuser
+
+# Copy repository code
+WORKDIR /app
+COPY . /app
+RUN chown -R esimuser:esimuser /app
+
+USER esimuser
+
+# Install esim-envdoctor in editable mode
+RUN python3 -m pip install --break-system-packages -e .
+
+WORKDIR /home/esimuser
+CMD ["/bin/bash", "/app/scripts/demo_install.sh"]
