@@ -323,3 +323,15 @@ def test_diagnostic_findings_stable_catalogue_ids():
 
     f_not_app = next(f for f in findings if f.id == "PROFILE_NOT_APPLICABLE:mixed_signal")
     assert f_not_app.severity == Severity.INFO
+
+
+def test_load_defaults_from_other_cwd(tmp_path, monkeypatch):
+    """Verify rules and profiles load even when current working directory is elsewhere."""
+    monkeypatch.chdir(tmp_path)
+    rules = load_compatibility_rules()
+    assert rules is not None
+    profiles = load_capability_profiles()
+    assert len(profiles) > 0
+    checks = load_informational_checks()
+    assert len(checks) > 0
+

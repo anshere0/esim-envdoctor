@@ -6,6 +6,13 @@ echo "        eSim EnvDoctor — Interactive Installation Demo           "
 echo "================================================================="
 echo ""
 
+# Ensure package lists are populated so candidate versions can be resolved
+if [ -z "$(ls -A /var/lib/apt/lists 2>/dev/null)" ]; then
+    echo ">>> Populating APT package lists..."
+    sudo apt-get update -qq
+    echo ""
+fi
+
 echo ">>> 1. Initial State Check (spice_engine profile)"
 echo "Expectation: BLOCKED because 'ngspice' is not installed."
 echo "-----------------------------------------------------------------"

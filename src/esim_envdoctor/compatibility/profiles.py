@@ -20,12 +20,26 @@ class InformationalCheck:
     evidence: str
 
 
+def _find_default_profiles_path() -> Path:
+    """Resolve default path to config/capability_profiles.json."""
+    cwd_path = Path.cwd() / "config" / "capability_profiles.json"
+    if cwd_path.is_file():
+        return cwd_path
+
+    module_root = Path(__file__).resolve().parent.parent.parent.parent
+    repo_path = module_root / "config" / "capability_profiles.json"
+    if repo_path.is_file():
+        return repo_path
+
+    return cwd_path
+
+
 def load_capability_profiles(path: Path | str | None = None) -> tuple[CapabilityProfile, ...]:
     """Load capability profiles from config/capability_profiles.json.
 
     Pure function that reads declarative JSON workflows without running subprocesses.
     """
-    profile_path = Path("config/capability_profiles.json") if path is None else Path(path)
+    profile_path = _find_default_profiles_path() if path is None else Path(path)
 
     if not profile_path.is_file():
         raise CatalogNotFoundError(f"Capability profiles file not found: {profile_path}")
@@ -56,7 +70,7 @@ def load_informational_checks(
     path: Path | str | None = None,
 ) -> tuple[InformationalCheck, ...]:
     """Load declared informational checks from capability_profiles.json."""
-    check_path = Path("config/capability_profiles.json") if path is None else Path(path)
+    check_path = _find_default_profiles_path() if path is None else Path(path)
 
     if not check_path.is_file():
         return ()

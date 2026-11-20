@@ -292,3 +292,12 @@ def test_real_tools_smoke_integration():
     assert res.passed is True
     assert res.measured is not None
     assert pytest.approx(5.0, rel=1e-5) == res.measured
+
+
+def test_smoke_runner_default_examples_dir_from_other_cwd(tmp_path, monkeypatch):
+    """Verify SmokeTestRunner finds default examples/smoke from another cwd."""
+    monkeypatch.chdir(tmp_path)
+    runner = SmokeTestRunner()
+    assert runner._examples_dir.is_dir()
+    assert (runner._examples_dir / "voltage_divider.cir").is_file()
+

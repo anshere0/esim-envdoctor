@@ -69,3 +69,11 @@ def test_catalog_validation_errors():
     }
     with pytest.raises(CatalogValidationError):
         parse_tool_spec(bad_tier)
+
+
+def test_load_default_catalog_from_other_cwd(tmp_path, monkeypatch):
+    """Verify tool_catalog.json loads even when current working directory is elsewhere."""
+    monkeypatch.chdir(tmp_path)
+    tools = load_catalog()
+    assert len(tools) == 7
+

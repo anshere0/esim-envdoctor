@@ -47,6 +47,20 @@ def verify_ngspice_voltage(
     return True, measured, None
 
 
+def _find_default_examples_dir() -> Path:
+    """Resolve default path to examples/smoke."""
+    cwd_path = Path.cwd() / "examples" / "smoke"
+    if cwd_path.is_dir():
+        return cwd_path
+
+    module_root = Path(__file__).resolve().parent.parent.parent.parent
+    repo_path = module_root / "examples" / "smoke"
+    if repo_path.is_dir():
+        return repo_path
+
+    return cwd_path
+
+
 class SmokeTestRunner:
     """Executes functional simulator smoke tests in isolated temporary directories."""
 
@@ -57,7 +71,7 @@ class SmokeTestRunner:
     ) -> None:
         self._runner: ICommandRunner = command_runner or CommandRunner()
         self._examples_dir = (
-            Path(examples_dir) if examples_dir else Path("examples/smoke")
+            Path(examples_dir) if examples_dir else _find_default_examples_dir()
         )
 
     def run_smoke_test(

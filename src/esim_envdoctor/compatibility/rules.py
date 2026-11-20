@@ -133,12 +133,26 @@ def _parse_version_rules(data: dict[str, Any]) -> list[ToolVersionRule]:
     return ver_rules
 
 
+def _find_default_rules_path() -> Path:
+    """Resolve default path to config/compatibility_rules.json."""
+    cwd_path = Path.cwd() / "config" / "compatibility_rules.json"
+    if cwd_path.is_file():
+        return cwd_path
+
+    module_root = Path(__file__).resolve().parent.parent.parent.parent
+    repo_path = module_root / "config" / "compatibility_rules.json"
+    if repo_path.is_file():
+        return repo_path
+
+    return cwd_path
+
+
 def load_compatibility_rules(path: Path | str | None = None) -> CompatibilityRules:
     """Load compatibility rules from config/compatibility_rules.json.
 
     Pure function that reads declarative JSON facts without running subprocesses.
     """
-    rule_path = Path("config/compatibility_rules.json") if path is None else Path(path)
+    rule_path = _find_default_rules_path() if path is None else Path(path)
 
     if not rule_path.is_file():
         raise CatalogNotFoundError(f"Compatibility rules file not found: {rule_path}")
