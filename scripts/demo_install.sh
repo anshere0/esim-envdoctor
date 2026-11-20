@@ -6,10 +6,10 @@ echo "        eSim EnvDoctor — Interactive Installation Demo           "
 echo "================================================================="
 echo ""
 
-echo ">>> 1. Initial State Check (Analog simulation profile)"
+echo ">>> 1. Initial State Check (spice_engine profile)"
 echo "Expectation: BLOCKED because 'ngspice' is not installed."
 echo "-----------------------------------------------------------------"
-envdoctor doctor --profile analog || true
+envdoctor doctor --profile spice_engine || true
 echo ""
 
 echo ">>> 2. Inspecting Mutation Plan"
@@ -25,7 +25,7 @@ echo ""
 echo ">>> 4. Verifying State After Installation"
 echo "Expectation: READY with verified 5.0V voltage divider smoke test."
 echo "-----------------------------------------------------------------"
-envdoctor doctor --profile analog
+envdoctor doctor --profile spice_engine
 echo ""
 
 echo ">>> 5. Idempotency Check (Attempting Re-installation)"

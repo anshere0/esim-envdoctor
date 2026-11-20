@@ -23,10 +23,11 @@ WORKDIR /app
 COPY . /app
 RUN chown -R esimuser:esimuser /app
 
-USER esimuser
+# Install package system-wide so envdoctor is in /usr/local/bin
+RUN python3 -m pip install --break-system-packages -e /app
 
-# Install esim-envdoctor in editable mode
-RUN python3 -m pip install --break-system-packages -e .
+USER esimuser
+ENV PATH="/home/esimuser/.local/bin:$PATH"
 
 WORKDIR /home/esimuser
 CMD ["/bin/bash", "/app/scripts/demo_install.sh"]
