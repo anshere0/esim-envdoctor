@@ -18,6 +18,7 @@ guitest = ["pytest-qt>=4.2"]
 
 [project.scripts]
 envdoctor = "esim_envdoctor.cli:main"
+envdoctor-gui = "esim_envdoctor.ui.app:main"
 
 [tool.setuptools.packages.find]
 where = ["src"]
