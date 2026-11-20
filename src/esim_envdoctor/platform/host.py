@@ -20,6 +20,21 @@ class HostInfo:
     python_version: str
     install_source: InstallSource
 
+    def to_dict(self) -> dict[str, str]:
+        """Convert host details to dictionary."""
+        source_val = (
+            self.install_source.value
+            if isinstance(self.install_source, InstallSource)
+            else str(self.install_source)
+        )
+        return {
+            "os": self.os,
+            "os_release": self.os_release,
+            "arch": self.arch,
+            "python_version": self.python_version,
+            "install_source": source_val,
+        }
+
 
 def detect_os() -> str:
     """Return normalized OS name: 'linux', 'windows', 'macos', or 'unknown'."""
