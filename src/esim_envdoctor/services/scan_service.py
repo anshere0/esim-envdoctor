@@ -24,16 +24,38 @@ class ScanService:
     ) -> None:
         self.runner = command_runner or CommandRunner()
         self.catalog_path = catalog_path
-        self.config_overrides = config_overrides or {}
-        self.path_env = path_env
         self.host: HostInfo = detect_host()
         self.tools: list[ToolSpec] = load_catalog(self.catalog_path)
+        self.path_env = path_env
+
+        if config_overrides is None:
+            self.config_overrides = self._load_configured_overrides()
+        else:
+            self.config_overrides = config_overrides
+
         self.scanner = ToolScanner(
             command_runner=self.runner,
             host_os=self.host.os,
             config_overrides=self.config_overrides,
             path_env=self.path_env,
         )
+
+    @staticmethod
+    def _load_configured_overrides() -> dict[str, str]:
+        """Load configured tool path overrides from user ConfigStore."""
+        try:
+            from esim_envdoctor.configuration.store import ConfigStore
+
+            cfg = ConfigStore().load()
+            overrides: dict[str, str] = {}
+            for t_id, entry in cfg.tools.items():
+                if isinstance(entry, dict) and entry.get("enabled", True):
+                    p = entry.get("executable_path")
+                    if p:
+                        overrides[t_id] = p
+            return overrides
+        except Exception:
+            return {}
 
     def scan_all(self) -> list[ToolDetection]:
         """Execute full scan across all catalog tools."""

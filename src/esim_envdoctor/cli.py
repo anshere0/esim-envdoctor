@@ -8,11 +8,13 @@ import sys
 from dataclasses import asdict
 
 from esim_envdoctor import __version__
+from esim_envdoctor.configuration.store import config_to_dict
 from esim_envdoctor.diagnostics.smoke_tests import SmokeTestRunner
 from esim_envdoctor.discovery.catalog import load_catalog
 from esim_envdoctor.domain.enums import Presence
 from esim_envdoctor.domain.models import ToolDetection
 from esim_envdoctor.persistence.snapshots import get_latest_snapshot
+from esim_envdoctor.services.config_service import ConfigService
 from esim_envdoctor.services.doctor_service import DoctorService
 from esim_envdoctor.services.report_service import ReportService
 from esim_envdoctor.services.scan_service import ScanService
@@ -147,6 +149,64 @@ def run_report_command(
     return 0
 
 
+def run_config_command(
+    action: str,
+    tool: str | None = None,
+    path: str | None = None,
+    as_json: bool = False,
+) -> int:
+    """Execute config management actions."""
+    service = ConfigService()
+    if action == "show":
+        cfg = service.show()
+        if as_json:
+            print(json.dumps(config_to_dict(cfg), indent=2))
+        else:
+            print(f"eSim EnvDoctor Configuration (v{cfg.schema_version}):")
+            print(f"  eSim Install Source: {cfg.esim.get('install_source', 'unknown')}")
+            print(f"  eSim Target Release: {cfg.esim.get('target_release', 'unknown')}")
+            print("  Configured Tools:")
+            if not cfg.tools:
+                print("    (none)")
+            else:
+                for t_id, entry in cfg.tools.items():
+                    p = entry.get("executable_path", "-")
+                    st = "enabled" if entry.get("enabled", True) else "disabled"
+                    print(f"    - {t_id}: {p} ({st})")
+        return 0
+
+    if action == "set-path":
+        if not tool or not path:
+            print("Error: tool and path are required for set-path", file=sys.stderr)
+            return 1
+        ok, msg = service.set_path(tool, path)
+        print(msg if ok else f"Error: {msg}", file=sys.stdout if ok else sys.stderr)
+        return 0 if ok else 1
+
+    if action == "unset-path":
+        if not tool:
+            print("Error: tool is required for unset-path", file=sys.stderr)
+            return 1
+        ok, msg = service.unset_path(tool)
+        print(msg)
+        return 0
+
+    if action == "validate":
+        valid, errors = service.validate()
+        if as_json:
+            print(json.dumps({"valid": valid, "errors": errors}, indent=2))
+        else:
+            if valid:
+                print("Configuration is valid.")
+            else:
+                print("Configuration errors found:")
+                for err in errors:
+                    print(f"  - {err}")
+        return 0 if valid else 1
+
+    return 0
+
+
 def _build_parser() -> argparse.ArgumentParser:
     """Build and configure argument parser for CLI."""
     parser = argparse.ArgumentParser(
@@ -185,6 +245,23 @@ def _build_parser() -> argparse.ArgumentParser:
     p_rep.add_argument("--out", help="Write report to output file")
     p_rep.add_argument("--no-redact", action="store_true", help="Disable path/username redaction")
 
+    # config
+    p_cfg = subparsers.add_parser("config", help="Manage configuration and path overrides")
+    cfg_sub = p_cfg.add_subparsers(dest="config_action")
+
+    p_cfg_show = cfg_sub.add_parser("show", help="Show active configuration")
+    p_cfg_show.add_argument("--json", action="store_true", help="Output as JSON")
+
+    p_cfg_set = cfg_sub.add_parser("set-path", help="Set path override for a tool")
+    p_cfg_set.add_argument("tool", help="Tool ID (e.g. ngspice)")
+    p_cfg_set.add_argument("path", help="Absolute path to executable")
+
+    p_cfg_unset = cfg_sub.add_parser("unset-path", help="Unset path override for a tool")
+    p_cfg_unset.add_argument("tool", help="Tool ID (e.g. ngspice)")
+
+    p_cfg_val = cfg_sub.add_parser("validate", help="Validate configuration and tool paths")
+    p_cfg_val.add_argument("--json", action="store_true", help="Output as JSON")
+
     return parser
 
 
@@ -214,6 +291,17 @@ def main(argv: list[str] | None = None) -> int:
             out_format=args.format,
             out_file=args.out,
             redact_exports=not args.no_redact,
+        )
+
+    if args.subcommand == "config":
+        if not args.config_action:
+            parser.parse_args(["config", "--help"])
+            return 0
+        return run_config_command(
+            action=args.config_action,
+            tool=getattr(args, "tool", None),
+            path=getattr(args, "path", None),
+            as_json=getattr(args, "json", False),
         )
 
     parser.print_help()
