@@ -84,3 +84,35 @@ def test_empty_argv(runner):
     result = runner.run([])
     assert result.returncode == 1
     assert result.error == "Empty argv provided"
+
+
+@pytest.mark.stress
+def test_stress_200000_lines(runner):
+    """Stress test: child prints 200,000 lines; finishes < 30 s; bounded memory."""
+    import time
+
+    code = "for i in range(200000):\n    print(i)"
+    t0 = time.monotonic()
+    result = runner.run([sys.executable, "-c", code], timeout=30.0)
+    elapsed = time.monotonic() - t0
+
+    assert elapsed < 30.0
+    assert result.returncode == 0
+    lines = result.stdout.splitlines()
+    assert len(lines) == 2000
+    assert lines[-1] == "199999"
+
+
+def test_command_timeout_clean_kill(runner):
+    """Verify timed out process is cleanly terminated within timeout period."""
+    import time
+
+    code = "import time\nwhile True:\n    time.sleep(0.1)"
+    t0 = time.monotonic()
+    result = runner.run([sys.executable, "-c", code], timeout=0.3)
+    elapsed = time.monotonic() - t0
+
+    assert result.timed_out is True
+    assert elapsed < 2.5
+    assert "timed out after 0.3 seconds" in (result.error or "")
+

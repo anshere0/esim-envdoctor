@@ -6,6 +6,7 @@ import argparse
 import json
 import sys
 from dataclasses import asdict
+from pathlib import Path
 
 from esim_envdoctor import __version__
 from esim_envdoctor.configuration.store import config_to_dict
@@ -13,7 +14,12 @@ from esim_envdoctor.diagnostics.smoke_tests import SmokeTestRunner
 from esim_envdoctor.discovery.catalog import load_catalog
 from esim_envdoctor.domain.enums import OpState, Presence
 from esim_envdoctor.domain.models import ToolDetection
-from esim_envdoctor.persistence.snapshots import get_latest_snapshot
+from esim_envdoctor.persistence.snapshots import (
+    compute_snapshot_diff,
+    get_latest_snapshot,
+    list_snapshots,
+    load_snapshot,
+)
 from esim_envdoctor.services.config_service import ConfigService
 from esim_envdoctor.services.doctor_service import DoctorService
 from esim_envdoctor.services.install_service import InstallService
@@ -243,6 +249,40 @@ def run_history_command(limit: int | None = None) -> int:
     return 0
 
 
+def run_diff_command(
+    snap_a_path: str | None, snap_b_path: str | None, as_json: bool = False
+) -> int:
+    """Compare two environment snapshots and report drift."""
+    if snap_a_path and snap_b_path:
+        path_a, path_b = Path(snap_a_path), Path(snap_b_path)
+    else:
+        snaps = list_snapshots()
+        if len(snaps) < 2:
+            print(
+                f"Error: Need at least 2 saved snapshots to compute diff (found {len(snaps)}). "
+                "Run 'envdoctor doctor' to capture snapshots, or pass --a and --b.",
+                file=sys.stderr,
+            )
+            return 1
+        path_a = Path(snap_a_path) if snap_a_path else snaps[-2]
+        path_b = Path(snap_b_path) if snap_b_path else snaps[-1]
+
+    if not path_a.is_file():
+        print(f"Error: Snapshot file not found: {path_a}", file=sys.stderr)
+        return 1
+    if not path_b.is_file():
+        print(f"Error: Snapshot file not found: {path_b}", file=sys.stderr)
+        return 1
+
+    snap_a, snap_b = load_snapshot(path_a), load_snapshot(path_b)
+    diff = compute_snapshot_diff(snap_a, snap_b)
+    if as_json:
+        print(json.dumps(diff, indent=2))
+    else:
+        print(ReportService.format_diff(diff, label_a=path_a.name, label_b=path_b.name))
+    return 0
+
+
 def _build_parser() -> argparse.ArgumentParser:
     """Build argument parser for CLI commands."""
     p = argparse.ArgumentParser(prog="envdoctor", description="eSim EnvDoctor CLI")
@@ -291,6 +331,11 @@ def _build_parser() -> argparse.ArgumentParser:
     p_up.add_argument("-y", "--yes", action="store_true")
 
     sub.add_parser("history").add_argument("--last", type=int, default=None)
+
+    p_diff = sub.add_parser("diff")
+    p_diff.add_argument("--a", dest="snap_a", help="Path to first snapshot")
+    p_diff.add_argument("--b", dest="snap_b", help="Path to second snapshot")
+    p_diff.add_argument("--json", action="store_true", help="Output diff as JSON")
     return p
 
 
@@ -330,6 +375,8 @@ def main(argv: list[str] | None = None) -> int:
         return run_mutate_command("upgrade", args.tool, yes=args.yes, force=False)
     if args.subcommand == "history":
         return run_history_command(limit=args.last)
+    if args.subcommand == "diff":
+        return run_diff_command(args.snap_a, args.snap_b, as_json=args.json)
     _build_parser().print_help()
     return 0
 

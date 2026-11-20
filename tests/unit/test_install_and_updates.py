@@ -114,29 +114,57 @@ def _make_dummy_host(os_name: str = "linux", release: str = "24.04") -> HostInfo
     )
 
 
+def _make_cmd_res(argv: list[str], stdout: str = "", rc: int = 0) -> CommandResult:
+    return CommandResult(argv=argv, returncode=rc, stdout=stdout, stderr="", duration_s=0.01)
+
+
+def _make_dummy_detection(
+    tool_id: str = "ngspice",
+    presence: Presence = Presence.FOUND,
+    version: str | None = "42",
+    path: str | None = "/usr/bin/ngspice",
+) -> ToolDetection:
+    return ToolDetection(
+        tool_id=tool_id,
+        presence=presence,
+        executable_path=path,
+        candidates=(path,) if path else (),
+        raw_version_output=f"{tool_id}-{version}" if version else None,
+        parsed_version=version,
+        source="path",
+        error=None,
+        checked_at="2026-11-20T10:00:00Z",
+    )
+
+
+def _make_dummy_plan(
+    plan_id: str = "p-1", action: str = "install", status: str = "READY"
+) -> InstallPlan:
+    return InstallPlan(
+        plan_id=plan_id,
+        action=action,
+        tool_id="ngspice",
+        package="ngspice",
+        commands=(("apt-get", "install", "-y", "ngspice"),),
+        status=status,
+    )
+
+
 def test_apt_adapter_parse_policy():
     """Verify parsing of apt-cache policy outputs."""
+    p_out = "ngspice:\n  Installed: 42+ds-3build1\n  Candidate: 42+ds-3build1\n"
+    g_out = "ghdl:\n  Installed: (none)\n  Candidate: 4.1.0\n"
+    u_out = "unavailable:\n  Installed: (none)\n  Candidate: (none)\n"
+
     runner = FakeRunner({
-        ("apt-cache", "policy", "ngspice"): CommandResult(
-            argv=["apt-cache", "policy", "ngspice"],
-            returncode=0,
-            stdout="ngspice:\n  Installed: 42+ds-3build1\n  Candidate: 42+ds-3build1\n",
-            stderr="",
-            duration_s=0.01,
+        ("apt-cache", "policy", "ngspice"): _make_cmd_res(
+            ["apt-cache", "policy", "ngspice"], p_out
         ),
-        ("apt-cache", "policy", "ghdl"): CommandResult(
-            argv=["apt-cache", "policy", "ghdl"],
-            returncode=0,
-            stdout="ghdl:\n  Installed: (none)\n  Candidate: 4.1.0\n",
-            stderr="",
-            duration_s=0.01,
+        ("apt-cache", "policy", "ghdl"): _make_cmd_res(
+            ["apt-cache", "policy", "ghdl"], g_out
         ),
-        ("apt-cache", "policy", "unavailable"): CommandResult(
-            argv=["apt-cache", "policy", "unavailable"],
-            returncode=0,
-            stdout="unavailable:\n  Installed: (none)\n  Candidate: (none)\n",
-            stderr="",
-            duration_s=0.01,
+        ("apt-cache", "policy", "unavailable"): _make_cmd_res(
+            ["apt-cache", "policy", "unavailable"], u_out
         ),
     })
 
@@ -194,17 +222,7 @@ def test_planner_no_op_when_already_satisfied():
     adapter = FakeAdapter({"ngspice": ("42", "42")})
 
     scanner = MagicMock()
-    scanner.scan_tool.return_value = ToolDetection(
-        tool_id="ngspice",
-        presence=Presence.FOUND,
-        executable_path="/usr/bin/ngspice",
-        candidates=("/usr/bin/ngspice",),
-        raw_version_output="ngspice-42",
-        parsed_version="42",
-        source="path",
-        error=None,
-        checked_at="2026-11-20T10:00:00Z",
-    )
+    scanner.scan_tool.return_value = _make_dummy_detection("ngspice", Presence.FOUND, "42")
 
     planner = InstallationPlanner([tool], adapter, scanner, host)
     plan_noop = planner.create_plan("install", "ngspice", force=False)
@@ -216,18 +234,8 @@ def test_planner_no_op_when_already_satisfied():
 
 def test_executor_succeeded_lifecycle(tmp_path: Path):
     """Test full execution lifecycle reaching SUCCEEDED state."""
-    tool = _make_dummy_tool("ngspice")
-    plan = InstallPlan(
-        plan_id="p-123",
-        action="install",
-        tool_id="ngspice",
-        package="ngspice",
-        commands=(("apt-get", "install", "-y", "ngspice"),),
-        status="READY",
-    )
-
-    runner = FakeRunner()
-    verifier = MagicMock()
+    tool, plan = _make_dummy_tool("ngspice"), _make_dummy_plan("p-123")
+    runner, verifier = FakeRunner(), MagicMock()
     verifier.verify.return_value = (True, {"verified": True})
     logger = ActionLogger(log_path=tmp_path / "actions.jsonl")
 
@@ -248,18 +256,8 @@ def test_executor_succeeded_lifecycle(tmp_path: Path):
 
 def test_executor_partial_state_when_verification_fails(tmp_path: Path):
     """Ensure command success with verification failure results in PARTIAL state."""
-    tool = _make_dummy_tool("ngspice")
-    plan = InstallPlan(
-        plan_id="p-456",
-        action="install",
-        tool_id="ngspice",
-        package="ngspice",
-        commands=(("apt-get", "install", "-y", "ngspice"),),
-        status="READY",
-    )
-
-    runner = FakeRunner()
-    verifier = MagicMock()
+    tool, plan = _make_dummy_tool("ngspice"), _make_dummy_plan("p-456")
+    runner, verifier = FakeRunner(), MagicMock()
     verifier.verify.return_value = (False, {"error": "Smoke test failed post-install"})
     logger = ActionLogger(log_path=tmp_path / "actions.jsonl")
 
@@ -272,23 +270,10 @@ def test_executor_partial_state_when_verification_fails(tmp_path: Path):
 
 def test_executor_failed_when_command_fails(tmp_path: Path):
     """Ensure command returncode non-zero results in FAILED state."""
-    tool = _make_dummy_tool("ngspice")
-    plan = InstallPlan(
-        plan_id="p-789",
-        action="install",
-        tool_id="ngspice",
-        package="ngspice",
-        commands=(("apt-get", "install", "-y", "ngspice"),),
-        status="READY",
-    )
-
+    tool, plan = _make_dummy_tool("ngspice"), _make_dummy_plan("p-789")
     runner = FakeRunner({
-        ("apt-get", "install", "-y", "ngspice"): CommandResult(
-            argv=["apt-get", "install", "-y", "ngspice"],
-            returncode=100,
-            stdout="",
-            stderr="E: Unable to locate package",
-            duration_s=0.1,
+        ("apt-get", "install", "-y", "ngspice"): _make_cmd_res(
+            ["apt-get", "install", "-y", "ngspice"], "", rc=100
         )
     })
     verifier = MagicMock()
@@ -303,19 +288,9 @@ def test_executor_failed_when_command_fails(tmp_path: Path):
 
 def test_executor_cancelled_on_interrupt(tmp_path: Path):
     """Ensure KeyboardInterrupt transitions state to CANCELLED."""
-    tool = _make_dummy_tool("ngspice")
-    plan = InstallPlan(
-        plan_id="p-cancel",
-        action="install",
-        tool_id="ngspice",
-        package="ngspice",
-        commands=(("apt-get", "install", "-y", "ngspice"),),
-        status="READY",
-    )
-
-    runner = MagicMock()
+    tool, plan = _make_dummy_tool("ngspice"), _make_dummy_plan("p-cancel")
+    runner, verifier = MagicMock(), MagicMock()
     runner.run.side_effect = KeyboardInterrupt()
-    verifier = MagicMock()
     logger = ActionLogger(log_path=tmp_path / "actions.jsonl")
 
     executor = InstallationExecutor(runner, verifier, logger=logger, tool_specs={"ngspice": tool})
@@ -355,26 +330,11 @@ def test_action_logger_flushes_and_retrieves_history(tmp_path: Path):
 
 def test_verifier_rescan_and_smoke():
     """Verify EnvironmentVerifier executes rescan and smoke test."""
-    scanner = MagicMock()
-    smoke_runner = MagicMock()
+    scanner, smoke_runner = MagicMock(), MagicMock()
     tool = _make_dummy_tool("ngspice")
-
-    scanner.scan_tool.return_value = ToolDetection(
-        tool_id="ngspice",
-        presence=Presence.FOUND,
-        executable_path="/usr/bin/ngspice",
-        candidates=("/usr/bin/ngspice",),
-        raw_version_output="ngspice-42",
-        parsed_version="42",
-        source="path",
-        error=None,
-        checked_at="2026-11-20T10:00:00Z",
-    )
+    scanner.scan_tool.return_value = _make_dummy_detection("ngspice", Presence.FOUND, "42")
     smoke_runner.run_smoke_test.return_value = SmokeResult(
-        tool_id="ngspice",
-        test_id="voltage_divider",
-        passed=True,
-        duration_s=0.05,
+        tool_id="ngspice", test_id="voltage_divider", passed=True, duration_s=0.05
     )
 
     verifier = EnvironmentVerifier(scanner, smoke_runner)
@@ -389,31 +349,13 @@ def test_cli_install_subcommands(
 ):
     """Test CLI dispatch for check-updates, plan, install, and history."""
     host = _make_dummy_host(os_name="linux", release="24.04")
-    tool = _make_dummy_tool("ngspice")
-    adapter = FakeAdapter({"ngspice": (None, "42")})
-    runner = FakeRunner()
+    adapter, runner = FakeAdapter({"ngspice": (None, "42")}), FakeRunner()
+    scanner, smoke_runner = MagicMock(), MagicMock()
 
-    scanner = MagicMock()
-    scanner.scan_tool.return_value = ToolDetection(
-        tool_id="ngspice",
-        presence=Presence.MISSING,
-        executable_path=None,
-        candidates=(),
-        raw_version_output=None,
-        parsed_version=None,
-        source="path",
-        error=None,
-        checked_at="2026-11-20T10:00:00Z",
-    )
-
-    smoke_runner = MagicMock()
+    scanner.scan_tool.return_value = _make_dummy_detection("ngspice", Presence.MISSING, None, None)
     smoke_runner.run_smoke_test.return_value = SmokeResult(
-        tool_id="ngspice",
-        test_id="voltage_divider",
-        passed=True,
-        duration_s=0.01,
+        tool_id="ngspice", test_id="voltage_divider", passed=True, duration_s=0.01
     )
-
     logger = ActionLogger(log_path=tmp_path / "actions.jsonl")
 
     svc = InstallService(
@@ -429,43 +371,23 @@ def test_cli_install_subcommands(
     # 1. check-updates
     rc = main(["check-updates", "--json"])
     assert rc == 0
-    out = capsys.readouterr().out
-    data = json.loads(out)
-    assert any(item["tool_id"] == "ngspice" for item in data)
+    assert any(item["tool_id"] == "ngspice" for item in json.loads(capsys.readouterr().out))
 
     # 2. plan
     rc = main(["plan", "install", "ngspice", "--json"])
     assert rc == 0
     plan_data = json.loads(capsys.readouterr().out)
-    assert plan_data["status"] == "READY"
-    assert plan_data["package"] == "ngspice"
+    assert plan_data["status"] == "READY" and plan_data["package"] == "ngspice"
 
     # 3. install with --yes
-    def mock_found_scan(t):
-        return ToolDetection(
-            tool_id="ngspice",
-            presence=Presence.FOUND,
-            executable_path="/usr/bin/ngspice",
-            candidates=("/usr/bin/ngspice",),
-            raw_version_output="ngspice-42",
-            parsed_version="42",
-            source="path",
-            error=None,
-            checked_at="2026-11-20T10:00:00Z",
-        )
-
     scanner.scan_tool.side_effect = [
-        scanner.scan_tool.return_value,  # for plan
-        mock_found_scan(tool),           # for verify
+        scanner.scan_tool.return_value,
+        _make_dummy_detection("ngspice", Presence.FOUND, "42"),
     ]
-
     rc = main(["install", "ngspice", "--yes"])
-    assert rc == 0
-    out = capsys.readouterr().out
-    assert "SUCCEEDED" in out
+    assert rc == 0 and "SUCCEEDED" in capsys.readouterr().out
 
     # 4. history
     rc = main(["history"])
     assert rc == 0
-    out = capsys.readouterr().out
-    assert "plan_created" in out or "state_transition" in out
+    assert "plan_created" in capsys.readouterr().out

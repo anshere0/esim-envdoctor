@@ -229,3 +229,86 @@ def get_latest_snapshot(snapshots_dir: Path | None = None) -> EnvironmentSnapsho
     if not snaps:
         return None
     return load_snapshot(snaps[-1])
+
+
+def _diff_detections(
+    snap_a: EnvironmentSnapshot, snap_b: EnvironmentSnapshot
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[str], list[dict[str, Any]]]:
+    """Compute detection changes between snapshots."""
+    da_map = {d.tool_id: d for d in snap_a.detections}
+    db_map = {d.tool_id: d for d in snap_b.detections}
+    ver_chg, path_chg, missing, installed = [], [], [], []
+
+    for t in sorted(set(da_map.keys()) | set(db_map.keys())):
+        da, db = da_map.get(t), db_map.get(t)
+        was_pres = da is not None and da.presence != Presence.MISSING
+        is_pres = db is not None and db.presence != Presence.MISSING
+
+        if was_pres and not is_pres:
+            missing.append(t)
+        elif not was_pres and is_pres:
+            installed.append({
+                "tool_id": t,
+                "version": db.parsed_version if db else None,
+                "path": db.executable_path if db else None,
+            })
+        elif was_pres and is_pres and da is not None and db is not None:
+            if da.parsed_version != db.parsed_version:
+                ver_chg.append({
+                    "tool_id": t, "old": da.parsed_version, "new": db.parsed_version
+                })
+            if da.executable_path != db.executable_path:
+                path_chg.append({
+                    "tool_id": t, "old": da.executable_path, "new": db.executable_path
+                })
+    return ver_chg, path_chg, missing, installed
+
+
+def _diff_capabilities(
+    snap_a: EnvironmentSnapshot, snap_b: EnvironmentSnapshot
+) -> list[dict[str, Any]]:
+    """Compute capability readiness changes between snapshots."""
+    ca_map = {c.profile_id: c for c in snap_a.capabilities}
+    cb_map = {c.profile_id: c for c in snap_b.capabilities}
+    changes: list[dict[str, Any]] = []
+    for p in sorted(set(ca_map.keys()) | set(cb_map.keys())):
+        ra = ca_map[p].readiness.value if p in ca_map else "UNKNOWN"
+        rb = cb_map[p].readiness.value if p in cb_map else "UNKNOWN"
+        if ra != rb:
+            changes.append({"profile_id": p, "old": ra, "new": rb})
+    return changes
+
+
+def compute_snapshot_diff(
+    snap_a: EnvironmentSnapshot,
+    snap_b: EnvironmentSnapshot,
+) -> dict[str, Any]:
+    """Compute structural drift between two EnvironmentSnapshots."""
+    ver_chg, path_chg, missing, installed = _diff_detections(snap_a, snap_b)
+    readiness_changes = _diff_capabilities(snap_a, snap_b)
+
+    f_ids_a = {f.id for f in snap_a.findings}
+    f_ids_b = {f.id for f in snap_b.findings}
+
+    has_changes = bool(
+        ver_chg
+        or path_chg
+        or missing
+        or installed
+        or readiness_changes
+        or (f_ids_b - f_ids_a)
+        or (f_ids_a - f_ids_b)
+    )
+
+    return {
+        "has_changes": has_changes,
+        "changed_versions": ver_chg,
+        "changed_paths": path_chg,
+        "newly_missing": missing,
+        "newly_installed": installed,
+        "readiness_changes": readiness_changes,
+        "findings_diff": {
+            "new": sorted(f_ids_b - f_ids_a),
+            "resolved": sorted(f_ids_a - f_ids_b),
+        },
+    }

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Any
 
 from esim_envdoctor.domain.enums import Readiness, Severity
 from esim_envdoctor.domain.models import EnvironmentSnapshot
@@ -123,3 +124,53 @@ class ReportService:
         target = Path(out_path)
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(content, encoding="utf-8")
+
+    @staticmethod
+    def format_diff(diff: dict[str, Any], label_a: str = "A", label_b: str = "B") -> str:
+        """Format snapshot diff into human-readable terminal output."""
+        if not diff.get("has_changes"):
+            return "No environment drift detected between the compared snapshots."
+
+        lines: list[str] = [
+            f"eSim EnvDoctor — Snapshot Drift Diff ({label_a} -> {label_b})",
+            "=" * 70,
+        ]
+
+        if diff.get("newly_installed"):
+            lines.extend(["", "NEWLY INSTALLED TOOLS:"])
+            for item in diff["newly_installed"]:
+                ver = item.get("version") or "unknown"
+                path = item.get("path") or ""
+                lines.append(f"  + {item['tool_id']:<14} {ver} ({path})")
+
+        if diff.get("newly_missing"):
+            lines.extend(["", "NEWLY MISSING TOOLS:"])
+            for t_id in diff["newly_missing"]:
+                lines.append(f"  - {t_id:<14} (previously detected, now missing)")
+
+        if diff.get("changed_versions"):
+            lines.extend(["", "CHANGED TOOL VERSIONS:"])
+            for item in diff["changed_versions"]:
+                lines.append(f"  * {item['tool_id']:<14} {item['old'] or 'None'} -> {item['new']}")
+
+        if diff.get("changed_paths"):
+            lines.extend(["", "CHANGED EXECUTABLE PATHS:"])
+            for item in diff["changed_paths"]:
+                lines.append(f"  * {item['tool_id']:<14} {item['old'] or 'None'} -> {item['new']}")
+
+        if diff.get("readiness_changes"):
+            lines.extend(["", "CAPABILITY READINESS CHANGES:"])
+            for item in diff["readiness_changes"]:
+                lines.append(f"  * {item['profile_id']:<18} {item['old']} -> {item['new']}")
+
+        findings_diff = diff.get("findings_diff", {})
+        if findings_diff.get("new"):
+            lines.extend(["", "NEW DIAGNOSTIC FINDINGS:"])
+            for fid in findings_diff["new"]:
+                lines.append(f"  + {fid}")
+        if findings_diff.get("resolved"):
+            lines.extend(["", "RESOLVED DIAGNOSTIC FINDINGS:"])
+            for fid in findings_diff["resolved"]:
+                lines.append(f"  - {fid}")
+
+        return "\n".join(lines)
