@@ -142,6 +142,14 @@ def test_smoke_runner_with_fakes():
     res_kicad = runner.run_smoke_test("kicad", "fake-kicad-cli")
     assert res_kicad.passed is True
 
+    import copy
+    from dataclasses import asdict
+
+    for res in (res_ng, res_ghdl, res_ver, res_kicad):
+        assert isinstance(res.evidence, tuple)
+        copy.deepcopy(res)
+        asdict(res)
+
 
 def test_path_redaction():
     """Verify user home and path redaction."""

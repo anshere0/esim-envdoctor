@@ -152,7 +152,7 @@ class SmokeTestRunner:
                 test_id=test_id,
                 passed=True,
                 duration_s=round(duration, 3),
-                evidence=(line for line in combined.splitlines() if "ENVDOCTOR_OK" in line),
+                evidence=tuple(line for line in combined.splitlines() if "ENVDOCTOR_OK" in line),
             )
         return SmokeResult(
             tool_id="ghdl",
