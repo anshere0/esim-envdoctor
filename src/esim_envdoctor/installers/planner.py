@@ -78,24 +78,18 @@ class InstallationPlanner:
 
         return self._plan_for_package(plan_id, action, spec, pkg, force)
 
-    def _plan_for_package(
+    def _check_early_plan(
         self,
         plan_id: str,
         action: str,
         spec: ToolSpec,
         pkg: str,
         force: bool,
-    ) -> InstallPlan:
-        """Build plan after initial validation passes."""
-        installed_ver, candidate_ver = self._adapter.get_package_policy(pkg)
-        if not candidate_ver:
-            reason = (
-                f"Candidate package version for '{pkg}' is (none) or not found in repositories."
-            )
-            return self._refused(plan_id, action, spec.id, reason)
-
-        detection: ToolDetection = self._scanner.scan_tool(spec)
-
+        installed_ver: str | None,
+        candidate_ver: str,
+        detection: ToolDetection,
+    ) -> InstallPlan | None:
+        """Return early NO_OP or REFUSED plan if state is satisfied or invalid."""
         if action == "install" and detection.presence == Presence.FOUND and not force:
             return InstallPlan(
                 plan_id=plan_id,
@@ -110,7 +104,6 @@ class InstallationPlanner:
                     "Use --force to reinstall.",
                 ),
             )
-
         if action == "upgrade":
             if detection.presence != Presence.FOUND:
                 msg = f"Tool '{spec.id}' is not installed. Use 'install' instead."
@@ -129,6 +122,30 @@ class InstallationPlanner:
                         f"candidate version ({candidate_ver}).",
                     ),
                 )
+        return None
+
+    def _plan_for_package(
+        self,
+        plan_id: str,
+        action: str,
+        spec: ToolSpec,
+        pkg: str,
+        force: bool,
+    ) -> InstallPlan:
+        """Build plan after initial validation passes."""
+        installed_ver, candidate_ver = self._adapter.get_package_policy(pkg)
+        if not candidate_ver:
+            reason = (
+                f"Candidate package version for '{pkg}' is (none) or not found in repositories."
+            )
+            return self._refused(plan_id, action, spec.id, reason)
+
+        detection: ToolDetection = self._scanner.scan_tool(spec)
+        early = self._check_early_plan(
+            plan_id, action, spec, pkg, force, installed_ver, candidate_ver, detection
+        )
+        if early is not None:
+            return early
 
         requires_elevation = not self._adapter.is_root()
         if action == "install":

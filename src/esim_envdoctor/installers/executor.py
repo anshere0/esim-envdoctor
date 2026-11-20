@@ -48,6 +48,31 @@ class InstallationExecutor:
         self._logger = logger or ActionLogger()
         self._tools_map = tool_specs or {}
 
+    def _verify_and_finalize(
+        self,
+        plan: InstallPlan,
+        state: OpState,
+        transitions: list[dict[str, str]],
+        cmd_results: list[CommandResult],
+    ) -> OperationResult:
+        """Verify installed tool and transition to SUCCEEDED or PARTIAL."""
+        state = self._advance(transitions, plan.plan_id, state, OpState.VERIFYING)
+        spec = self._tools_map.get(plan.tool_id)
+        if not spec:
+            state = self._advance(transitions, plan.plan_id, state, OpState.PARTIAL)
+            return self._build_result(
+                plan, state, transitions, cmd_results, {}, "Tool spec missing for verification."
+            )
+        verified, v_dict = self._verifier.verify(spec)
+        final_state = OpState.SUCCEEDED if verified else OpState.PARTIAL
+        state = self._advance(transitions, plan.plan_id, state, final_state)
+        summary = (
+            "Operation completed and verified successfully."
+            if verified
+            else "Command succeeded but post-verification failed."
+        )
+        return self._build_result(plan, state, transitions, cmd_results, v_dict, summary)
+
     def execute(
         self,
         plan: InstallPlan,
@@ -58,17 +83,13 @@ class InstallationExecutor:
         state = OpState.CREATED
         self._record_transition(transitions, plan.plan_id, None, state)
 
-        if plan.status == "NO_OP":
+        if plan.status in ("NO_OP", "REFUSED"):
+            target = OpState.NO_OP if plan.status == "NO_OP" else OpState.REFUSED
             state = self._advance(transitions, plan.plan_id, state, OpState.PREFLIGHT)
-            state = self._advance(transitions, plan.plan_id, state, OpState.NO_OP)
-            res = self._build_result(plan, state, transitions, [], {}, "Operation NO_OP.")
-            self._logger.log_result(res)
-            return res
-
-        if plan.status == "REFUSED":
-            state = self._advance(transitions, plan.plan_id, state, OpState.PREFLIGHT)
-            state = self._advance(transitions, plan.plan_id, state, OpState.REFUSED)
-            summary = plan.refusal_reason or "Operation REFUSED by preflight."
+            state = self._advance(transitions, plan.plan_id, state, target)
+            summary = plan.refusal_reason or (
+                "Operation NO_OP." if target == OpState.NO_OP else "Operation REFUSED by preflight."
+            )
             res = self._build_result(plan, state, transitions, [], {}, summary)
             self._logger.log_result(res)
             return res
@@ -85,31 +106,10 @@ class InstallationExecutor:
                     f"Command failed with return code {failed_cmd.returncode}: {failed_cmd.argv}"
                 )
                 res = self._build_result(plan, state, transitions, cmd_results, {}, summary)
-                self._logger.log_result(res)
-                return res
-
-            state = self._advance(transitions, plan.plan_id, state, OpState.VERIFYING)
-            spec = self._tools_map.get(plan.tool_id)
-            if not spec:
-                state = self._advance(transitions, plan.plan_id, state, OpState.PARTIAL)
-                res = self._build_result(
-                    plan, state, transitions, cmd_results, {}, "Tool spec missing for verification."
-                )
-                self._logger.log_result(res)
-                return res
-
-            verified, v_dict = self._verifier.verify(spec)
-            final_state = OpState.SUCCEEDED if verified else OpState.PARTIAL
-            state = self._advance(transitions, plan.plan_id, state, final_state)
-            summary = (
-                "Operation completed and verified successfully."
-                if verified
-                else "Command succeeded but post-verification failed."
-            )
-            res = self._build_result(plan, state, transitions, cmd_results, v_dict, summary)
+            else:
+                res = self._verify_and_finalize(plan, state, transitions, cmd_results)
             self._logger.log_result(res)
             return res
-
         except KeyboardInterrupt:
             state = self._advance(transitions, plan.plan_id, state, OpState.CANCELLED)
             res = self._build_result(

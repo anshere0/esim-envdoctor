@@ -283,12 +283,8 @@ def run_diff_command(
     return 0
 
 
-def _build_parser() -> argparse.ArgumentParser:
-    """Build argument parser for CLI commands."""
-    p = argparse.ArgumentParser(prog="envdoctor", description="eSim EnvDoctor CLI")
-    p.add_argument("-v", "--version", action="version", version=f"%(prog)s {__version__}")
-    sub = p.add_subparsers(dest="subcommand")
-
+def _add_diagnostic_parsers(sub: argparse._SubParsersAction) -> None:
+    """Register scan, doctor, smoke, and report parsers."""
     p_scan = sub.add_parser("scan")
     p_scan.add_argument("--json", action="store_true")
 
@@ -307,6 +303,9 @@ def _build_parser() -> argparse.ArgumentParser:
     p_rep.add_argument("--out")
     p_rep.add_argument("--no-redact", action="store_true")
 
+
+def _add_config_parsers(sub: argparse._SubParsersAction) -> None:
+    """Register config management parsers."""
     cfg_sub = sub.add_parser("config").add_subparsers(dest="config_action")
     cfg_sub.add_parser("show").add_argument("--json", action="store_true")
     p_set = cfg_sub.add_parser("set-path")
@@ -315,6 +314,9 @@ def _build_parser() -> argparse.ArgumentParser:
     cfg_sub.add_parser("unset-path").add_argument("tool")
     cfg_sub.add_parser("validate").add_argument("--json", action="store_true")
 
+
+def _add_mutation_parsers(sub: argparse._SubParsersAction) -> None:
+    """Register mutation and audit parsers."""
     sub.add_parser("check-updates").add_argument("--json", action="store_true")
     p_pl = sub.add_parser("plan")
     p_pl.add_argument("action", choices=["install", "upgrade"])
@@ -336,6 +338,16 @@ def _build_parser() -> argparse.ArgumentParser:
     p_diff.add_argument("--a", dest="snap_a", help="Path to first snapshot")
     p_diff.add_argument("--b", dest="snap_b", help="Path to second snapshot")
     p_diff.add_argument("--json", action="store_true", help="Output diff as JSON")
+
+
+def _build_parser() -> argparse.ArgumentParser:
+    """Build argument parser for CLI commands."""
+    p = argparse.ArgumentParser(prog="envdoctor", description="eSim EnvDoctor CLI")
+    p.add_argument("-v", "--version", action="version", version=f"%(prog)s {__version__}")
+    sub = p.add_subparsers(dest="subcommand")
+    _add_diagnostic_parsers(sub)
+    _add_config_parsers(sub)
+    _add_mutation_parsers(sub)
     return p
 
 

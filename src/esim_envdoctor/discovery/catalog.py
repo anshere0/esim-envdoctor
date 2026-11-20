@@ -30,6 +30,27 @@ def _find_default_catalog_path() -> Path:
     return cwd_path
 
 
+def _validate_catalog_fields(raw: dict[str, Any], tool_id: str) -> None:
+    """Validate type constraints of tool metadata fields."""
+    if not isinstance(raw.get("role"), str):
+        raise CatalogValidationError(f"Tool '{tool_id}' missing 'role' string")
+    if not isinstance(raw.get("executables"), dict):
+        raise CatalogValidationError(f"Tool '{tool_id}' missing 'executables' dict")
+    v_args = raw.get("version_args")
+    if not isinstance(v_args, list) or not all(isinstance(x, str) for x in v_args):
+        raise CatalogValidationError(f"Tool '{tool_id}' 'version_args' must be a list of strings")
+    v_regex = raw.get("version_regex")
+    if not isinstance(v_regex, str) or not v_regex:
+        raise CatalogValidationError(f"Tool '{tool_id}' missing 'version_regex' string")
+    apt_pkg = raw.get("apt_package")
+    if apt_pkg is not None and not isinstance(apt_pkg, str):
+        raise CatalogValidationError(f"Tool '{tool_id}' 'apt_package' must be string or null")
+    if not isinstance(raw.get("capabilities", []), list):
+        raise CatalogValidationError(f"Tool '{tool_id}' 'capabilities' must be a list")
+    if not isinstance(raw.get("windows_search_globs", []), list):
+        raise CatalogValidationError(f"Tool '{tool_id}' 'windows_search_globs' must be a list")
+
+
 def parse_tool_spec(raw: dict[str, Any], index: int = 0) -> ToolSpec:
     """Parse and validate a single tool entry dictionary."""
     if not isinstance(raw, dict):
@@ -43,68 +64,39 @@ def parse_tool_spec(raw: dict[str, Any], index: int = 0) -> ToolSpec:
     if not isinstance(name, str) or not name.strip():
         raise CatalogValidationError(f"Tool '{tool_id}' missing non-empty 'name'")
 
-    raw_tier = raw.get("tier")
     try:
-        tier = Tier(raw_tier)
+        tier = Tier(raw.get("tier"))
     except (ValueError, KeyError):
         valid = [t.value for t in Tier]
         raise CatalogValidationError(
-            f"Tool '{tool_id}' has invalid tier '{raw_tier}'. Expected one of: {valid}"
+            f"Tool '{tool_id}' has invalid tier '{raw.get('tier')}'. Expected one of: {valid}"
         ) from None
 
-    role = raw.get("role")
-    if not isinstance(role, str):
-        raise CatalogValidationError(f"Tool '{tool_id}' missing 'role' string")
-
-    executables = raw.get("executables")
-    if not isinstance(executables, dict):
-        raise CatalogValidationError(f"Tool '{tool_id}' missing 'executables' dict")
-
-    version_args = raw.get("version_args")
-    if not isinstance(version_args, list) or not all(isinstance(x, str) for x in version_args):
-        raise CatalogValidationError(f"Tool '{tool_id}' 'version_args' must be a list of strings")
-
-    version_regex = raw.get("version_regex")
-    if not isinstance(version_regex, str) or not version_regex:
-        raise CatalogValidationError(f"Tool '{tool_id}' missing 'version_regex' string")
-
+    _validate_catalog_fields(raw, tool_id)
     apt_package = raw.get("apt_package")
-    if apt_package is not None and not isinstance(apt_package, str):
-        raise CatalogValidationError(f"Tool '{tool_id}' 'apt_package' must be string or null")
-
     auto_install = raw.get("auto_install_allowed")
     if auto_install is None:
         auto_install = bool(apt_package)
     elif not isinstance(auto_install, bool):
-        raise CatalogValidationError(
-            f"Tool '{tool_id}' 'auto_install_allowed' must be a boolean"
-        )
-
-    capabilities = raw.get("capabilities", [])
-    if not isinstance(capabilities, list):
-        raise CatalogValidationError(f"Tool '{tool_id}' 'capabilities' must be a list")
-
-    globs = raw.get("windows_search_globs", [])
-    if not isinstance(globs, list):
-        raise CatalogValidationError(f"Tool '{tool_id}' 'windows_search_globs' must be a list")
+        raise CatalogValidationError(f"Tool '{tool_id}' 'auto_install_allowed' must be a boolean")
 
     return ToolSpec(
         id=tool_id,
         name=name,
         tier=tier,
-        role=role,
-        executables={k: list(v) for k, v in executables.items()},
-        version_args=list(version_args),
-        version_regex=version_regex,
+        role=raw["role"],
+        executables={k: list(v) for k, v in raw["executables"].items()},
+        version_args=list(raw["version_args"]),
+        version_regex=raw["version_regex"],
         apt_package=apt_package,
         auto_install_allowed=auto_install,
         smoke_test=raw.get("smoke_test"),
-        capabilities=tuple(capabilities),
+        capabilities=tuple(raw.get("capabilities", [])),
         docs_url=raw.get("docs_url", ""),
         role_evidence=raw.get("role_evidence", ""),
         version_regex_status=raw.get("version_regex_status", ""),
         apt_package_status=raw.get("apt_package_status", ""),
-        windows_search_globs=tuple(globs),
+        windows_search_globs=tuple(raw.get("windows_search_globs", [])),
     )
 
 

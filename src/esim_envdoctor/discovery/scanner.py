@@ -4,11 +4,11 @@ from __future__ import annotations
 
 from datetime import datetime, timezone
 
-from esim_envdoctor.discovery.executable_finder import find_executables
+from esim_envdoctor.discovery.executable_finder import CandidateExecutable, find_executables
 from esim_envdoctor.discovery.version_parser import parse_tool_version
 from esim_envdoctor.domain.enums import Presence
 from esim_envdoctor.domain.interfaces import ICommandRunner
-from esim_envdoctor.domain.models import ToolDetection, ToolSpec
+from esim_envdoctor.domain.models import CommandResult, ToolDetection, ToolSpec
 
 
 class ToolScanner:
@@ -25,6 +25,47 @@ class ToolScanner:
         self.host_os = host_os
         self.config_overrides = config_overrides or {}
         self.path_env = path_env
+
+    def _classify_probe_result(
+        self,
+        tool: ToolSpec,
+        cand: CandidateExecutable,
+        all_cands: tuple[str, ...],
+        res: CommandResult,
+        now_iso: str,
+    ) -> ToolDetection:
+        """Classify probe execution outcome into a ToolDetection."""
+        if res.timed_out:
+            err = res.error or "Version probe timed out after 10.0s"
+            return ToolDetection(
+                tool.id, Presence.BROKEN, cand.path, all_cands, res.stdout + res.stderr,
+                None, cand.source, err, now_iso,
+            )
+        if res.error and res.returncode is None:
+            return ToolDetection(
+                tool.id, Presence.BROKEN, cand.path, all_cands, "",
+                None, cand.source, res.error, now_iso,
+            )
+        raw_output = res.stdout if not res.stderr else f"{res.stdout}\n{res.stderr}".strip()
+        parsed_ver, presence = parse_tool_version(raw_output, tool.version_regex)
+        if presence == Presence.FOUND and parsed_ver is not None:
+            err = None
+        elif res.returncode != 0:
+            presence, err = Presence.BROKEN, f"Command exited with return code {res.returncode}"
+        else:
+            presence, err = Presence.UNPARSEABLE, "Version regex did not match tool output"
+
+        return ToolDetection(
+            tool_id=tool.id,
+            presence=presence,
+            executable_path=cand.path,
+            candidates=all_cands,
+            raw_version_output=raw_output,
+            parsed_version=parsed_ver if presence == Presence.FOUND else None,
+            source=cand.source,
+            error=err,
+            checked_at=now_iso,
+        )
 
     def scan_tool(self, tool: ToolSpec) -> ToolDetection:
         """Scan a single tool and return its detection record."""
@@ -53,83 +94,10 @@ class ToolScanner:
 
         candidate_paths = tuple(c.path for c in candidates)
         active_candidate = candidates[0]
-
-        # Probe version with command runner
         cmd = [active_candidate.path, *tool.version_args]
         res = self.runner.run(cmd, timeout=10.0)
-
-        # Failure during process execution (timeout or OS permission error)
-        if res.timed_out:
-            return ToolDetection(
-                tool_id=tool.id,
-                presence=Presence.BROKEN,
-                executable_path=active_candidate.path,
-                candidates=candidate_paths,
-                raw_version_output=res.stdout + res.stderr,
-                parsed_version=None,
-                source=active_candidate.source,
-                error=res.error or "Version probe timed out after 10.0s",
-                checked_at=now_iso,
-            )
-
-        if res.error and res.returncode is None:
-            return ToolDetection(
-                tool_id=tool.id,
-                presence=Presence.BROKEN,
-                executable_path=active_candidate.path,
-                candidates=candidate_paths,
-                raw_version_output="",
-                parsed_version=None,
-                source=active_candidate.source,
-                error=res.error,
-                checked_at=now_iso,
-            )
-
-        # Combine stdout and stderr for parsing
-        raw_output = res.stdout
-        if res.stderr:
-            raw_output = f"{raw_output}\n{res.stderr}".strip()
-
-        parsed_ver, presence = parse_tool_version(raw_output, tool.version_regex)
-
-        if presence == Presence.FOUND and parsed_ver is not None:
-            return ToolDetection(
-                tool_id=tool.id,
-                presence=Presence.FOUND,
-                executable_path=active_candidate.path,
-                candidates=candidate_paths,
-                raw_version_output=raw_output,
-                parsed_version=parsed_ver,
-                source=active_candidate.source,
-                error=None,
-                checked_at=now_iso,
-            )
-
-        # If non-zero exit code and could not parse, mark BROKEN
-        if res.returncode != 0:
-            return ToolDetection(
-                tool_id=tool.id,
-                presence=Presence.BROKEN,
-                executable_path=active_candidate.path,
-                candidates=candidate_paths,
-                raw_version_output=raw_output,
-                parsed_version=None,
-                source=active_candidate.source,
-                error=f"Command exited with return code {res.returncode}",
-                checked_at=now_iso,
-            )
-
-        # Ran successfully with code 0 but version regex did not match
-        return ToolDetection(
-            tool_id=tool.id,
-            presence=Presence.UNPARSEABLE,
-            executable_path=active_candidate.path,
-            candidates=candidate_paths,
-            raw_version_output=raw_output,
-            parsed_version=None,
-            source=active_candidate.source,
-            error="Version regex did not match tool output",
-            checked_at=now_iso,
+        return self._classify_probe_result(
+            tool, active_candidate, candidate_paths, res, now_iso
         )
 
     def scan_all(self, tools: list[ToolSpec]) -> list[ToolDetection]:
